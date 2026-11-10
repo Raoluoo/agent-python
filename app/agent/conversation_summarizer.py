@@ -4,24 +4,29 @@ import json
 class ConversationSummarizer:
     """
     对历史对话进行摘要。
-    负责将较长的对话历史压缩成简洁的摘要文本。
+    支持首次摘要和增量摘要。
     """
 
     def __init__(self, model_client):
-        """
-        :param model_client: 统一模型客户端 ModelClient
-        """
         self.model_client = model_client
 
-    def _build_messages(self, messages: list) -> list:
+    def _build_messages(
+        self,
+        messages: list,
+        existing_summary: str | None = None
+    ) -> list:
         """
-        构造发送给模型的摘要请求。
+        构造摘要请求。
+
+        :param messages: 本次新增的历史消息
+        :param existing_summary: 已有摘要
+        :return: 模型请求消息
         """
 
         system_prompt = """
 你是一个专业的对话历史摘要助手。
 
-你的任务是将用户与 AI 助手之间的历史对话压缩成一份简洁、准确的摘要。
+你的任务是生成和维护一份准确、简洁的对话历史摘要。
 
 请遵守以下规则：
 
@@ -42,7 +47,31 @@ class ConversationSummarizer:
             default=str
         )
 
-        user_prompt = f"""
+        if existing_summary:
+            user_prompt = f"""
+下面是一份已经存在的历史摘要，以及本次新增的对话记录。
+
+请结合两部分信息，生成一份更新后的完整摘要。
+
+处理规则：
+1. 保留旧摘要中仍然有效的信息。
+2. 新对话明确修正旧信息时，以最新的用户明确陈述为准。
+3. 将新增的重要信息补充到摘要中。
+4. 删除已经过时、被明确否定的信息。
+5. 不要因为新对话没有提及某项旧信息，就直接删除它。
+6. 不要重复记录相同信息。
+7. 不要编造任何信息。
+
+旧摘要：
+{existing_summary}
+
+本次新增对话：
+{history_text}
+
+请输出更新后的完整摘要。
+"""
+        else:
+            user_prompt = f"""
 请根据以下历史对话生成摘要。
 
 历史对话：
@@ -62,21 +91,35 @@ class ConversationSummarizer:
             }
         ]
 
-    def summarize(self, messages: list) -> str:
+    def summarize(
+        self,
+        messages: list,
+        existing_summary: str | None = None
+    ) -> str:
         """
-        对历史对话生成摘要。
+        生成首次摘要或更新已有摘要。
 
-        :param messages: 需要压缩的历史消息
-        :return: 摘要文本
+        :param messages: 本次需要压缩的对话消息
+        :param existing_summary: 已有摘要
+        :return: 更新后的摘要
         """
 
         if not isinstance(messages, list):
             raise TypeError("messages 必须是列表类型")
 
+        if existing_summary is not None:
+            if not isinstance(existing_summary, str):
+                raise TypeError("existing_summary 必须是字符串类型")
+
         if not messages:
+            if existing_summary:
+                return existing_summary
             return ""
 
-        request_messages = self._build_messages(messages)
+        request_messages = self._build_messages(
+            messages=messages,
+            existing_summary=existing_summary
+        )
 
         response = self.model_client.chat(
             messages=request_messages
