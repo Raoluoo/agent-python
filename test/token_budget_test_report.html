@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>Token 预算管理测试报告</title></head>
+<body style="font-family:-apple-system,'Segoe UI','Microsoft YaHei',sans-serif;
+             background:#f0f2f5;color:#222;max-width:920px;margin:0 auto;padding:24px">
+  <h1 style="font-size:22px;margin-bottom:4px">Token 预算管理测试报告</h1>
+  <div style="color:#666;font-size:13px">生成时间：2026-11-09 16:18:28 ｜ 测试对象：agent-python 请求预算系统</div>
+  <div style="margin:16px 0;padding:14px 18px;background:#2e7d32;color:#fff;border-radius:8px;
+              font-size:16px;font-weight:600">通过 6 / 6 个用例</div>
+  
+        <div style="border:1px solid #e0e0e0;border-radius:8px;margin:14px 0;overflow:hidden">
+          <div style="background:#f5f7fa;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+            <div><b style="font-size:15px">T1 · 普通问题</b>
+                 <span style="color:#666;font-size:13px">（重点检查：正常计算请求预算并回答）</span></div>
+            <span style="color:#2e7d32;font-weight:700">PASS</span>
+          </div>
+          <div style="padding:6px 14px">
+            <table style="border-collapse:collapse;width:100%"><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>预算已计算（calculate_history_budget 被调用）</td><td style='padding:4px 8px;color:#444;font-size:13px'>调用 1 次</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>每次请求前都校验预算（validate_request 被调用）</td><td style='padding:4px 8px;color:#444;font-size:13px'>调用 1 次</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>实际向模型发起请求</td><td style='padding:4px 8px;color:#444;font-size:13px'>1 次</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>返回正常文本答案（非工具驱动）</td><td style='padding:4px 8px;color:#444;font-size:13px'>'中国的首都是北京。'</td></tr></table>
+            <div style="margin-top:8px;padding:8px 10px;background:#fafafa;border-left:3px solid #90caf9;
+                        font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;color:#333">预算计算详情:
+========== Request Token Budget ==========
+[Agent] 模型上下文窗口：64000
+[Agent] 固定消息 Token：51
+[Agent] 工具定义 Token：170
+[Agent] 输出预留 Token：4096
+[Agent] 安全缓冲 Token：1000
+[Agent] 历史消息可用预算：58683
+==========================================
+返回答案: 中国的首都是北京。</div>
+          </div>
+        </div>
+        <div style="border:1px solid #e0e0e0;border-radius:8px;margin:14px 0;overflow:hidden">
+          <div style="background:#f5f7fa;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+            <div><b style="font-size:15px">T2 · 多轮对话</b>
+                 <span style="color:#666;font-size:13px">（重点检查：历史消息是否根据动态预算裁剪）</span></div>
+            <span style="color:#2e7d32;font-weight:700">PASS</span>
+          </div>
+          <div style="padding:6px 14px">
+            <table style="border-collapse:collapse;width:100%"><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>大窗口下保留全部历史（8 轮标记）</td><td style='padding:4px 8px;color:#444;font-size:13px'>保留 16/16</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>小窗口下发生裁剪（保留数 < 总数）</td><td style='padding:4px 8px;color:#444;font-size:13px'>保留 4/16</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>裁剪后保留的是最近的历史（最早标记被丢弃）</td><td style='padding:4px 8px;color:#444;font-size:13px'>小窗口保留标记索引 [6, 6, 7, 7]</td></tr></table>
+            <div style="margin-top:8px;padding:8px 10px;background:#fafafa;border-left:3px solid #90caf9;
+                        font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;color:#333">大窗口(context=64000) 保留历史标记数: 16
+小窗口(context=4000) 保留历史标记数: 4
+小窗口保留的标记索引(最早->最近): [6, 6, 7, 7]
+-> 动态预算越小，可纳入的历史越少，且保留最近轮次。</div>
+          </div>
+        </div>
+        <div style="border:1px solid #e0e0e0;border-radius:8px;margin:14px 0;overflow:hidden">
+          <div style="background:#f5f7fa;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+            <div><b style="font-size:15px">T3 · 输入较长的问题</b>
+                 <span style="color:#666;font-size:13px">（重点检查：历史预算是否随输入长度增加而减少）</span></div>
+            <span style="color:#2e7d32;font-weight:700">PASS</span>
+          </div>
+          <div style="padding:6px 14px">
+            <table style="border-collapse:collapse;width:100%"><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>长输入的历史预算 < 短输入的历史预算</td><td style='padding:4px 8px;color:#444;font-size:13px'>短=13281 / 长=12933</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>预算减少量精确等于输入长度增加的 Token 数</td><td style='padding:4px 8px;color:#444;font-size:13px'>实际减少 348 / 理论增加 348</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>历史预算始终为正（仍可容纳部分历史）</td><td style='padding:4px 8px;color:#444;font-size:13px'>12933</td></tr></table>
+            <div style="margin-top:8px;padding:8px 10px;background:#fafafa;border-left:3px solid #90caf9;
+                        font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;color:#333">短输入可用历史预算: 13281
+长输入可用历史预算: 12933
+减少 Token 数: 348 （等于输入文本增加量 348）</div>
+          </div>
+        </div>
+        <div style="border:1px solid #e0e0e0;border-radius:8px;margin:14px 0;overflow:hidden">
+          <div style="background:#f5f7fa;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+            <div><b style="font-size:15px">T4 · 多个工具定义</b>
+                 <span style="color:#666;font-size:13px">（重点检查：工具定义是否计入请求预算）</span></div>
+            <span style="color:#2e7d32;font-weight:700">PASS</span>
+          </div>
+          <div style="padding:6px 14px">
+            <table style="border-collapse:collapse;width:100%"><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>无工具时工具 Token = 0</td><td style='padding:4px 8px;color:#444;font-size:13px'>0</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>有 1 个工具时工具 Token > 0（工具定义计入预算）</td><td style='padding:4px 8px;color:#444;font-size:13px'>59</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>工具越多，工具 Token 越大</td><td style='padding:4px 8px;color:#444;font-size:13px'>1工具=59 / 2工具=170</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>工具越多，可用历史预算越小</td><td style='padding:4px 8px;color:#444;font-size:13px'>0工具=13449 / 1工具=13390 / 2工具=13279</td></tr></table>
+            <div style="margin-top:8px;padding:8px 10px;background:#fafafa;border-left:3px solid #90caf9;
+                        font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;color:#333">0 工具 -> tools_tokens=0, 可用历史=13449
+1 工具 -> tools_tokens=59, 可用历史=13390
+2 工具 -> tools_tokens=170, 可用历史=13279</div>
+          </div>
+        </div>
+        <div style="border:1px solid #e0e0e0;border-radius:8px;margin:14px 0;overflow:hidden">
+          <div style="background:#f5f7fa;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+            <div><b style="font-size:15px">T5 · 连续调用两个工具</b>
+                 <span style="color:#666;font-size:13px">（重点检查：每次模型请求前是否重新计算预算）</span></div>
+            <span style="color:#2e7d32;font-weight:700">PASS</span>
+          </div>
+          <div style="padding:6px 14px">
+            <table style="border-collapse:collapse;width:100%"><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>模型被调用 2 次（1 次返回工具调用 + 1 次返回答案）</td><td style='padding:4px 8px;color:#444;font-size:13px'>2 次</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>每次请求前都重新校验预算（validate_request 调用 2 次）</td><td style='padding:4px 8px;color:#444;font-size:13px'>2 次</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>第二次校验的输入 Token > 第一次（已含工具结果，预算重算）</td><td style='padding:4px 8px;color:#444;font-size:13px'>第1次=225 / 第2次=323</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>最终返回正常文本答案</td><td style='padding:4px 8px;color:#444;font-size:13px'>'100 加 200 等于 300，当前时间已获取。'</td></tr></table>
+            <div style="margin-top:8px;padding:8px 10px;background:#fafafa;border-left:3px solid #90caf9;
+                        font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;color:#333">validate_request 调用次数: 2
+第1次请求输入 Token: 225
+第2次请求输入 Token: 323 (含两个工具的执行结果，预算重新计算)
+模型 chat 调用次数: 2</div>
+          </div>
+        </div>
+        <div style="border:1px solid #e0e0e0;border-radius:8px;margin:14px 0;overflow:hidden">
+          <div style="background:#f5f7fa;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+            <div><b style="font-size:15px">T6 · 超出 Token 预算</b>
+                 <span style="color:#666;font-size:13px">（重点检查：是否能够捕获异常，避免发送超限请求）</span></div>
+            <span style="color:#2e7d32;font-weight:700">PASS</span>
+          </div>
+          <div style="padding:6px 14px">
+            <table style="border-collapse:collapse;width:100%"><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>预算校验共触发 2 次（每次模型请求前各一次）</td><td style='padding:4px 8px;color:#444;font-size:13px'>2 次</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>第二次校验被判定超限并抛出异常</td><td style='padding:4px 8px;color:#444;font-size:13px'>passed=False</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>超限请求未被发出（模型只被调用 1 次，第 2 次被拦截）</td><td style='padding:4px 8px;color:#444;font-size:13px'>1 次</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>异常被 Agent 捕获并返回预算提示而非崩溃</td><td style='padding:4px 8px;color:#444;font-size:13px'>'当前对话内容已经达到模型上下文预算限制，暂时无法继续执行。原因：当前模型请求超过 Token 预算，输入约 1800 Token，最大允许 1300 Token'</td></tr></table>
+            <div style="margin-top:8px;padding:8px 10px;background:#fafafa;border-left:3px solid #90caf9;
+                        font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;color:#333">validate_request 次数: 2 (第2次 passed=False)
+模型 chat 实际调用次数: 1 (超限的第 2 次请求未被发送)
+Agent 返回: 当前对话内容已经达到模型上下文预算限制，暂时无法继续执行。原因：当前模型请求超过 Token 预算，输入约 1800 Token，最大允许 1300 Token</div>
+          </div>
+        </div>
+  <div style="margin-top:18px;color:#888;font-size:12px">
+    说明：本套测试使用脚本化 Fake Model Client 模拟模型行为，无需真实 API，
+    完整覆盖预算计算、动态裁剪、工具计入、逐次重算与超预算异常捕获。
+  </div>
+</body></html>
