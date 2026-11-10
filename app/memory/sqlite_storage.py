@@ -73,6 +73,18 @@ class SQLiteMemoryStorage:
 
                 CREATE INDEX IF NOT EXISTS idx_message_conversation
                 ON conversation_message(conversation_id, id);
+                    
+                CREATE TABLE IF NOT EXISTS conversation_summary (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    conversation_id TEXT NOT NULL UNIQUE,
+                    summary TEXT NOT NULL,
+                    covered_until_message_id INTEGER,
+                    updated_at TEXT NOT NULL,
+
+                FOREIGN KEY (conversation_id)
+                REFERENCES conversation(conversation_id)
+                ON DELETE CASCADE
+                );    
             """)
 
             conn.commit()
@@ -180,6 +192,115 @@ class SQLiteMemoryStorage:
                 DELETE FROM conversation
                 WHERE conversation_id = ?
             """, (conversation_id,))
+
+            conn.commit()
+
+        except Exception:
+            conn.rollback()
+            raise
+
+        finally:
+            conn.close()
+
+    def save_summary(
+            self,
+            conversation_id: str,
+            summary: str,
+            covered_until_message_id: int | None = None
+    ):
+        """
+        保存或更新指定会话的摘要。
+        """
+
+        if not isinstance(summary, str) or not summary.strip():
+            raise ValueError("summary 不能为空")
+
+        conn = self._connect()
+
+        try:
+            now = datetime.now().isoformat(timespec="seconds")
+
+            # 确保会话存在
+            conn.execute("""
+                         INSERT INTO conversation (conversation_id,
+                                                   created_at,
+                                                   updated_at)
+                         VALUES (?, ?, ?) ON CONFLICT(conversation_id)
+                DO
+                         UPDATE SET updated_at = excluded.updated_at
+                         """, (conversation_id, now, now))
+
+            # 保存或更新摘要
+            conn.execute("""
+                         INSERT INTO conversation_summary (conversation_id,
+                                                           summary,
+                                                           covered_until_message_id,
+                                                           updated_at)
+                         VALUES (?, ?, ?, ?) ON CONFLICT(conversation_id)
+                DO
+                         UPDATE SET
+                             summary = excluded.summary,
+                             covered_until_message_id = excluded.covered_until_message_id,
+                             updated_at = excluded.updated_at
+                         """, (
+                             conversation_id,
+                             summary.strip(),
+                             covered_until_message_id,
+                             now
+                         ))
+
+            conn.commit()
+
+        except Exception:
+            conn.rollback()
+            raise
+
+        finally:
+            conn.close()
+
+    def get_summary(self, conversation_id: str) -> dict | None:
+        """
+        获取指定会话的摘要。
+        """
+
+        conn = self._connect()
+
+        try:
+            cursor = conn.execute("""
+                                  SELECT summary,
+                                         covered_until_message_id,
+                                         updated_at
+                                  FROM conversation_summary
+                                  WHERE conversation_id = ?
+                                  """, (conversation_id,))
+
+            row = cursor.fetchone()
+
+            if row is None:
+                return None
+
+            return {
+                "summary": row[0],
+                "covered_until_message_id": row[1],
+                "updated_at": row[2]
+            }
+
+        finally:
+            conn.close()
+
+    def clear_summary(self, conversation_id: str):
+        """
+        删除指定会话的摘要。
+        """
+
+        conn = self._connect()
+
+        try:
+            conn.execute("""
+                         DELETE
+                         FROM conversation_summary
+                         WHERE conversation_id = ?
+                         """, (conversation_id,))
 
             conn.commit()
 
