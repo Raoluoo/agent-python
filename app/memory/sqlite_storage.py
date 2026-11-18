@@ -31,6 +31,7 @@ class SQLiteMemoryStorage:
 
         # 初始化数据表
         self._init_db()
+        self._migrate_db()
 
     def _connect(self):
         """
@@ -78,16 +79,45 @@ class SQLiteMemoryStorage:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     conversation_id TEXT NOT NULL UNIQUE,
                     summary TEXT NOT NULL,
-                    covered_until_message_id INTEGER,
+                    covered_message_count INTEGER NOT NULL DEFAULT 0,
                     updated_at TEXT NOT NULL,
-
-                FOREIGN KEY (conversation_id)
-                REFERENCES conversation(conversation_id)
-                ON DELETE CASCADE
-                );    
+                    FOREIGN KEY (conversation_id)
+                    REFERENCES conversation(conversation_id)
+                    ON DELETE CASCADE
+                );  
             """)
 
             conn.commit()
+
+        finally:
+            conn.close()
+
+    def _migrate_db(self):
+        """
+        数据库结构迁移。
+        将 covered_until_message_id 替换为 covered_message_count。
+        """
+        conn = self._connect()
+
+        try:
+            cursor = conn.execute(
+                "PRAGMA table_info(conversation_summary)"
+            )
+
+            columns = [row[1] for row in cursor.fetchall()]
+
+            if "covered_message_count" not in columns:
+                conn.execute("""
+                             ALTER TABLE conversation_summary
+                                 ADD COLUMN covered_message_count
+                                     INTEGER NOT NULL DEFAULT 0
+                             """)
+
+            conn.commit()
+
+        except Exception:
+            conn.rollback()
+            raise
 
         finally:
             conn.close()
@@ -206,7 +236,7 @@ class SQLiteMemoryStorage:
             self,
             conversation_id: str,
             summary: str,
-            covered_until_message_id: int | None = None
+            covered_message_count: int = 0
     ):
         """
         保存或更新指定会话的摘要。
@@ -214,6 +244,13 @@ class SQLiteMemoryStorage:
 
         if not isinstance(summary, str) or not summary.strip():
             raise ValueError("summary 不能为空")
+
+        if (
+                not isinstance(covered_message_count, int)
+                or isinstance(covered_message_count, bool)
+                or covered_message_count < 0
+        ):
+            raise ValueError("covered_message_count 必须是非负整数")
 
         conn = self._connect()
 
@@ -234,18 +271,18 @@ class SQLiteMemoryStorage:
             conn.execute("""
                          INSERT INTO conversation_summary (conversation_id,
                                                            summary,
-                                                           covered_until_message_id,
+                                                           covered_message_count,
                                                            updated_at)
                          VALUES (?, ?, ?, ?) ON CONFLICT(conversation_id)
                 DO
                          UPDATE SET
                              summary = excluded.summary,
-                             covered_until_message_id = excluded.covered_until_message_id,
+                             covered_message_count = excluded.covered_message_count,
                              updated_at = excluded.updated_at
                          """, (
                              conversation_id,
                              summary.strip(),
-                             covered_until_message_id,
+                             covered_message_count,
                              now
                          ))
 
@@ -268,7 +305,7 @@ class SQLiteMemoryStorage:
         try:
             cursor = conn.execute("""
                                   SELECT summary,
-                                         covered_until_message_id,
+                                         covered_message_count,
                                          updated_at
                                   FROM conversation_summary
                                   WHERE conversation_id = ?
@@ -281,7 +318,7 @@ class SQLiteMemoryStorage:
 
             return {
                 "summary": row[0],
-                "covered_until_message_id": row[1],
+                "covered_message_count": row[1],
                 "updated_at": row[2]
             }
 
