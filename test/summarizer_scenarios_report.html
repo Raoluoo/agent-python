@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>ConversationSummarizer 三场景测试报告</title></head>
+<body style="font-family:-apple-system,'Segoe UI','Microsoft YaHei',sans-serif;
+             background:#f0f2f5;color:#222;max-width:920px;margin:0 auto;padding:24px">
+  <h1 style="font-size:22px;margin-bottom:4px">ConversationSummarizer 三场景测试报告</h1>
+  <div style="color:#666;font-size:13px">生成时间：2026-11-20 16:09:32 ｜ 测试对象：app/agent/conversation_summarizer.py</div>
+  <div style="margin:16px 0;padding:14px 18px;background:#2e7d32;color:#fff;border-radius:8px;
+              font-size:16px;font-weight:600">通过 3 / 3 个场景</div>
+  
+        <div style="border:1px solid #e0e0e0;border-radius:8px;margin:14px 0;overflow:hidden">
+          <div style="background:#f5f7fa;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+            <div><b style="font-size:15px">S1 · 首次摘要是否正确</b>
+                 <span style="color:#666;font-size:13px">（预期：无已有摘要时正确生成摘要（首次模式））</span></div>
+            <span style="color:#2e7d32;font-weight:700">PASS</span>
+          </div>
+          <div style="padding:6px 14px">
+            <table style="border-collapse:collapse;width:100%"><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>返回模型生成的摘要文本</td><td style='padding:4px 8px;color:#444;font-size:13px'>'用户询问今日天气，助手回复晴、25 度，适合外出。'</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>模型被调用 1 次</td><td style='padding:4px 8px;color:#444;font-size:13px'>1 次</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>请求为首次摘要模式（不含“旧摘要”合并逻辑）</td><td style='padding:4px 8px;color:#444;font-size:13px'>含'旧摘要'=否</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>请求携带本次待摘要的历史消息</td><td style='padding:4px 8px;color:#444;font-size:13px'>含用户问题=是</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>请求包含 system 摘要提示词</td><td style='padding:4px 8px;color:#444;font-size:13px'>system 长度=257</td></tr></table>
+            <div style="margin-top:8px;padding:8px 10px;background:#fafafa;border-left:3px solid #90caf9;
+                        font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;color:#333">无 existing_summary → 首次模式请求；模型返回: 用户询问今日天气，助手回复晴、25 度，适合外出。
+summarize 返回: 用户询问今日天气，助手回复晴、25 度，适合外出。</div>
+          </div>
+        </div>
+        <div style="border:1px solid #e0e0e0;border-radius:8px;margin:14px 0;overflow:hidden">
+          <div style="background:#f5f7fa;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+            <div><b style="font-size:15px">S2 · 增量摘要是否正确</b>
+                 <span style="color:#666;font-size:13px">（预期：旧摘要与新增消息合并生成更新摘要）</span></div>
+            <span style="color:#2e7d32;font-weight:700">PASS</span>
+          </div>
+          <div style="padding:6px 14px">
+            <table style="border-collapse:collapse;width:100%"><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>返回合并后的摘要</td><td style='padding:4px 8px;color:#444;font-size:13px'>'用户是 Java 后端开发者，正在学习 Python，最近接手了一个 Go 项目。'</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>模型被调用 1 次</td><td style='padding:4px 8px;color:#444;font-size:13px'>1 次</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>请求为增量模式（含“旧摘要”字样）</td><td style='padding:4px 8px;color:#444;font-size:13px'>含'旧摘要'=是</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>请求携带旧摘要（保留旧信息）</td><td style='padding:4px 8px;color:#444;font-size:13px'>含旧摘要=是</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>请求携带新增消息（补充新信息）</td><td style='padding:4px 8px;color:#444;font-size:13px'>含新消息=是</td></tr></table>
+            <div style="margin-top:8px;padding:8px 10px;background:#fafafa;border-left:3px solid #90caf9;
+                        font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;color:#333">旧摘要: 用户是 Java 后端开发者，正在学习 Python。
+新增消息: 我最近接手了一个 Go 语言项目。
+旧摘要与新消息一并提交模型；返回(合并后): 用户是 Java 后端开发者，正在学习 Python，最近接手了一个 Go 项目。</div>
+          </div>
+        </div>
+        <div style="border:1px solid #e0e0e0;border-radius:8px;margin:14px 0;overflow:hidden">
+          <div style="background:#f5f7fa;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+            <div><b style="font-size:15px">S3 · 模型调用失败不修改旧摘要</b>
+                 <span style="color:#666;font-size:13px">（预期：失败时不产出新摘要、不写回，旧摘要保持原样）</span></div>
+            <span style="color:#2e7d32;font-weight:700">PASS</span>
+          </div>
+          <div style="padding:6px 14px">
+            <table style="border-collapse:collapse;width:100%"><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>模型调用抛异常时异常向上传播（调用方可感知失败）</td><td style='padding:4px 8px;color:#444;font-size:13px'>RuntimeError: 模型服务不可用</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>异常场景下模型确实被调用了（失败发生在调用阶段）</td><td style='padding:4px 8px;color:#444;font-size:13px'>1 次</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>失败仍走增量路径：请求携带旧摘要</td><td style='padding:4px 8px;color:#444;font-size:13px'>含旧摘要=是</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>模型调用抛异常后旧摘要未被修改</td><td style='padding:4px 8px;color:#444;font-size:13px'>'用户偏好使用 Python，目前居住在上海。'</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>模型返回空内容时抛 ValueError</td><td style='padding:4px 8px;color:#444;font-size:13px'>ValueError: 模型未生成有效的对话摘要</td></tr><tr><td style='padding:4px 8px'>✅</td><td style='padding:4px 8px'>模型返回空内容后旧摘要未被修改</td><td style='padding:4px 8px;color:#444;font-size:13px'>'用户偏好使用 Python，目前居住在上海。'</td></tr></table>
+            <div style="margin-top:8px;padding:8px 10px;background:#fafafa;border-left:3px solid #90caf9;
+                        font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;color:#333">调用方初始旧摘要: 用户偏好使用 Python，目前居住在上海。
+a) 模型抛 RuntimeError → 捕获 RuntimeError，写回未发生，holder.summary 仍为旧摘要
+b) 模型返回空白 → 抛 ValueError，写回未发生，holder.summary 仍为旧摘要
+注：ConversationSummarizer 无状态、不自行写回摘要；'不修改旧摘要'由调用方'仅在 summarize 成功返回时写回'这一模式保证。</div>
+          </div>
+        </div>
+  <div style="margin-top:18px;color:#888;font-size:12px">
+    说明：使用脚本化 Fake Model Client 模拟模型返回与调用失败，无需真实 API。
+    S3 中 ConversationSummarizer 为无状态方法，'不修改旧摘要'由调用方
+    '仅在 summarize 成功返回时写回' 的模式保证，测试用 FakeSummaryHolder 模拟该模式。
+  </div>
+</body></html>
