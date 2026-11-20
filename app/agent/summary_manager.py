@@ -1,3 +1,4 @@
+
 class SummaryManager:
     def __init__(
         self,
@@ -20,6 +21,9 @@ class SummaryManager:
 
     def process_summary(self, conversation_id: str) -> bool:
 
+        if not isinstance(conversation_id, str) or not conversation_id.strip():
+            raise ValueError("conversation_id 不能为空")
+
         # 1. 获取完整对话历史
         history = self.memory.get_history(conversation_id)
 
@@ -38,18 +42,19 @@ class SummaryManager:
 
         # 4. 判断是否需要触发摘要
         if not self.summary_trigger.should_trigger(
-                history=history,
-                covered_message_count=covered_message_count
+            history=history,
+            covered_message_count=covered_message_count
         ):
             return False
 
         # 5. 获取本次需要摘要的消息
-        messages_to_summarize = self.summary_trigger.get_messages_to_summarize(
-            history=history,
-            covered_message_count=covered_message_count
+        messages_to_summarize = (
+            self.summary_trigger.get_messages_to_summarize(
+                history=history,
+                covered_message_count=covered_message_count
+            )
         )
 
-        # 防御性检查：没有可摘要的消息则直接返回
         if not messages_to_summarize:
             return False
 
@@ -57,6 +62,18 @@ class SummaryManager:
         new_summary = self.summarizer.summarize(
             messages=messages_to_summarize,
             existing_summary=existing_summary
+        )
+
+        # 7. 计算新的摘要覆盖数量
+        new_covered_message_count = (
+            covered_message_count + len(messages_to_summarize)
+        )
+
+        # 8. 保存新摘要
+        self.memory.save_summary(
+            conversation_id=conversation_id,
+            summary=new_summary,
+            covered_message_count=new_covered_message_count
         )
 
         return True
