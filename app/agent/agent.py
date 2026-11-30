@@ -1,3 +1,4 @@
+
 import json
 
 from app.agent.context_manager import ContextManager
@@ -10,31 +11,41 @@ class Agent:
 
     负责：
     1. 接收用户问题
-    2. 将问题和工具定义发送给模型
-    3. 解析模型返回的工具调用请求
-    4. 调用 ToolRegistry 执行工具
-    5. 将工具结果交给模型
-    6. 返回最终回答
+    2. 管理对话历史和摘要
+    3. 构建模型上下文
+    4. 将问题和工具定义发送给模型
+    5. 解析模型返回的工具调用请求
+    6. 调用 ToolRegistry 执行工具
+    7. 将工具结果交给模型
+    8. 返回最终回答
     """
 
     def __init__(
-            self,
-            model_client,
-            tool_registry,
-            memory,
-            context_manager=None,
-            request_budget_manager=None,
-            max_iterations=10
+        self,
+        model_client,
+        tool_registry,
+        memory,
+        summary_manager,
+        context_manager=None,
+        request_budget_manager=None,
+        max_iterations=10
     ):
         self.model_client = model_client
         self.tool_registry = tool_registry
         self.memory = memory
 
+        # 摘要管理器
+        if summary_manager is None:
+            raise ValueError("必须注入 SummaryManager")
+
+        self.summary_manager = summary_manager
+
+        # 上下文管理器
         self.context_manager = (
-                context_manager or ContextManager(
-            max_turns=10,
-            max_tokens=4000
-        )
+            context_manager or ContextManager(
+                max_turns=10,
+                max_tokens=4000
+            )
         )
 
         # 完整请求 Token 预算管理器
@@ -53,7 +64,7 @@ class Agent:
         tool_name = tool_call.function.name
         raw_arguments = tool_call.function.arguments or "{}"
 
-        print(f"\\n[Agent] 调用工具：{tool_name}")
+        print(f"\n[Agent] 调用工具：{tool_name}")
         print(f"[Agent] 原始参数：{raw_arguments}")
 
         try:
@@ -97,19 +108,34 @@ class Agent:
 
     def run(self, user_input: str, conversation_id: str):
 
-        # 1. 读取 SQLite 中的完整历史
+        # 1. 检查当前会话是否需要生成摘要
+        summary_generated = self.summary_manager.process_summary(
+            conversation_id
+        )
+
+        if summary_generated:
+            print("[Agent] 当前会话已完成摘要更新")
+
+        # 2. 重新读取完整历史
         history = self.memory.get_history(conversation_id)
 
-        # 2. 构建 System Prompt
+        # 3. 获取最新摘要
+        summary_data = self.memory.get_summary(conversation_id)
+
+        summary = None
+        if summary_data:
+            summary = summary_data.get("summary")
+
+        # 4. 构建 System Prompt
         system_prompt = (
             "你是一个专业的AI助手。"
             "需要获取实时信息时，请使用提供的工具。"
         )
 
-        # 3. 获取工具定义
+        # 5. 获取工具定义
         tools = self.tool_registry.get_tool_definitions()
 
-        # 4. 计算本次请求的历史 Token 预算
+        # 6. 计算本次请求的历史 Token 预算
         budget = self.request_budget_manager.calculate_history_budget(
             system_prompt=system_prompt,
             user_input=user_input,
@@ -127,16 +153,18 @@ class Agent:
         print(f"[Agent] 历史消息可用预算：{history_budget}")
         print("==========================================")
 
-        # 5. 根据动态预算筛选历史
+        # 7. 根据动态预算筛选历史，同时注入摘要
         context_messages = self.context_manager.build_context(
             history,
-            max_tokens=history_budget
+            max_tokens=history_budget,
+            summary=summary
         )
 
         print(f"[Agent] 完整历史消息数：{len(history)}")
         print(f"[Agent] 本次使用的历史上下文消息数：{len(context_messages)}")
+        print(f"[Agent] 当前是否存在摘要：{bool(summary)}")
 
-        # 6. 构建当前请求的 messages
+        # 8. 构建当前请求的 messages
         messages = [
             {
                 "role": "system",
@@ -154,7 +182,7 @@ class Agent:
         # 记录本轮消息的起始位置
         current_turn_start = 1 + len(context_messages)
 
-        # 7. 执行 Agent Loop
+        # 9. 执行 Agent Loop
         for iteration in range(self.max_iterations):
 
             print(f"\n[Agent] 第 {iteration + 1} 轮模型思考")
@@ -212,7 +240,7 @@ class Agent:
             assistant_message = response.choices[0].message
             tool_calls = assistant_message.tool_calls
 
-            # 8. 模型不再请求工具，生成最终回答
+            # 10. 模型不再请求工具，生成最终回答
             if not tool_calls:
                 final_answer = assistant_message.content or ""
 
@@ -230,7 +258,7 @@ class Agent:
 
                 return final_answer
 
-            # 9. 保存模型发出的工具调用请求
+            # 11. 保存模型发出的工具调用请求
             messages.append({
                 "role": "assistant",
                 "content": assistant_message.content,
@@ -240,7 +268,7 @@ class Agent:
                 ]
             })
 
-            # 10. 执行工具并记录结果
+            # 12. 执行工具并记录结果
             for tool_call in tool_calls:
                 tool_result = self._execute_tool_call(tool_call)
 
@@ -250,7 +278,7 @@ class Agent:
                     "content": tool_result
                 })
 
-        # 11. 超过最大循环次数时保存完整历史
+        # 13. 超过最大循环次数时保存完整历史
         limit_message = "Agent 执行次数超过限制，请尝试简化问题。"
 
         messages.append({
@@ -266,4 +294,3 @@ class Agent:
         )
 
         return limit_message
-
