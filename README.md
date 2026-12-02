@@ -55,8 +55,13 @@ cp .env.example .env        # Windows CMD 可用: copy .env.example .env
 # 编辑 .env，填写 ONLINE_API_KEY
 
 # 3. 运行交互式对话 Demo（当前唯一的完整装配示例）
-.venv/Scripts/python.exe test/test_agent.py
+# Git Bash / Linux / macOS：
+PYTHONPATH=. .venv/Scripts/python.exe test/test_agent.py
+# Windows CMD：        set PYTHONPATH=. && .venv\Scripts\python.exe test\test_agent.py
+# PowerShell：         $env:PYTHONPATH="."; .venv\Scripts\python.exe test\test_agent.py
 ```
+
+> **必须把项目根加入 `PYTHONPATH`**（或用 PyCharm 直接运行，IDE 会自动加）。脚本位于 `test/`，命令行执行时 Python 只把 `test/` 放进 `sys.path`，直接 `python test/test_agent.py` 会报 `ModuleNotFoundError: No module named 'app'`。
 
 Demo 启动后可直接在终端对话，输入 `exit` 退出，输入 `clear` 清空当前会话记忆。
 
@@ -89,6 +94,27 @@ ollama pull qwen3:4b
 | `AGENT_FILE_ROOT` | **预留项，当前代码未读取** | `D:/MyAgent/workspace` |
 
 `ModelClient` 固定 `temperature=0.2`、超时 60s、重试 2 次，支持 `chat()` 与 `chat_stream()`；目前 Agent 主循环只使用非流式 `chat()`。
+
+---
+
+## 会话数据与重置
+
+所有历史会话都保存在 **`data/agent_memory.db`**（SQLite），由 `SQLiteMemoryStorage` 在初始化时自动创建，无需手动建库。三张业务表：
+
+| 表 | 内容 |
+| --- | --- |
+| `conversation` | 会话 ID、创建/更新时间 |
+| `conversation_message` | 每条消息的 `role`、`content` 和完整 `message_data` JSON（含 `tool_calls`、工具结果） |
+| `conversation_summary` | 会话摘要文本、已覆盖消息数 `covered_message_count`、更新时间 |
+
+会话按 `conversation_id` 隔离；Demo 固定使用 `test_conversation_001`，输入 `clear` 会删除该会话，并借外键级联清掉它的消息和摘要。`save_history` 采用全量替换策略（删旧消息再整段写回）。
+
+**删除 / 清空数据是否安全：**
+
+- **删除整个 `.db` 文件：安全。** 下次启动自动重建文件和全部表结构；此时 `get_history()` 返回 `[]`、`get_summary()` 返回 `None`，摘要不触发、`build_context()` 返回 `[]`，Agent 正常从空历史开始对话。
+- **清空三张表的全部数据（保留表结构）：同样安全。**
+- **只删 `conversation_message`、保留 `conversation_summary`：会报错。** 残留摘要的 `covered_message_count` 大于历史条数时，`SummaryTrigger.should_trigger()` 抛 `ValueError: covered_message_count 不能超过历史消息数量`，`agent.run()` 在第一步就失败。要重置就三张表一起清，或直接删文件。
+- 重置数据库**不需要**改任何配置，但 `MODEL_PROVIDER=online` 时仍需有效的 `ONLINE_API_KEY`；缺少配置或模型服务不可达是与数据库无关的独立报错来源。
 
 ---
 
@@ -202,9 +228,11 @@ registry.register_tool(WEATHER_TOOL, get_weather)
 
 ## 测试
 
-`test/` 下的脚本**不是 pytest 用例**，而是各自带 `main()`、可直接执行的测试程序；部分脚本运行后会在 `test/` 生成 HTML 报告。
+`test/` 下的脚本**不是 pytest 用例**，而是各自带 `main()`、可直接执行的测试程序；部分脚本运行后会在 `test/` 生成 HTML 报告。部分脚本已自行处理 `sys.path`，但为了统一，命令行运行前同样建议设置 `PYTHONPATH=.`（Windows CMD 用 `set PYTHONPATH=.`）。
 
 ```bash
+export PYTHONPATH=.       # Git Bash；CMD: set PYTHONPATH=.  /  PowerShell: $env:PYTHONPATH="."
+
 # 离线可跑（使用 FakeModelClient / 临时 SQLite，无需 API Key）
 .venv/Scripts/python.exe test/test_tool.py
 .venv/Scripts/python.exe test/test_context_manager.py
