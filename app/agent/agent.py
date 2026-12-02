@@ -3,6 +3,7 @@ import json
 
 from app.agent.context_manager import ContextManager
 from app.agent.request_budget_manager import RequestBudgetManager
+from app.agent.prompt_manager import PromptManager
 
 
 class Agent:
@@ -21,14 +22,15 @@ class Agent:
     """
 
     def __init__(
-        self,
-        model_client,
-        tool_registry,
-        memory,
-        summary_manager,
-        context_manager=None,
-        request_budget_manager=None,
-        max_iterations=10
+            self,
+            model_client,
+            tool_registry,
+            memory,
+            summary_manager,
+            context_manager=None,
+            request_budget_manager=None,
+            max_iterations=10,
+            prompt_manager=None
     ):
         self.model_client = model_client
         self.tool_registry = tool_registry
@@ -39,6 +41,11 @@ class Agent:
             raise ValueError("必须注入 SummaryManager")
 
         self.summary_manager = summary_manager
+
+        # Prompt 管理器
+        self.prompt_manager = (
+                prompt_manager or PromptManager(character_id="ayu")
+        )
 
         # 上下文管理器
         self.context_manager = (
@@ -127,10 +134,7 @@ class Agent:
             summary = summary_data.get("summary")
 
         # 4. 构建 System Prompt
-        system_prompt = (
-            "你是一个专业的AI助手。"
-            "需要获取实时信息时，请使用提供的工具。"
-        )
+        system_prompt = self.prompt_manager.build_system_prompt()
 
         # 5. 获取工具定义
         tools = self.tool_registry.get_tool_definitions()

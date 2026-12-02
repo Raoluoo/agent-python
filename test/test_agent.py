@@ -6,6 +6,7 @@ from app.agent.token_counter import TokenCounter
 from app.agent.summary_trigger import SummaryTrigger
 from app.agent.conversation_summarizer import ConversationSummarizer
 from app.agent.summary_manager import SummaryManager
+from app.agent.prompt_manager import PromptManager
 
 from app.model.client import ModelClient
 
@@ -91,6 +92,12 @@ def main():
     context_manager = ContextManager(
         max_turns=10
     )
+    # ==============================
+    # 7. 初始化人设管理
+    # ==============================
+    prompt_manager = PromptManager(
+        character_id="ayu"
+    )
 
     # ==============================
     # 7. 创建 Agent
@@ -101,7 +108,8 @@ def main():
         memory=memory,
         summary_manager=summary_manager,
         context_manager=context_manager,
-        request_budget_manager=request_budget_manager
+        request_budget_manager=request_budget_manager,
+        prompt_manager=prompt_manager,
     )
 
     # ==============================
